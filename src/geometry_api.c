@@ -20,6 +20,13 @@ static void point_rotate(CCTNum_t p[3], const CCTNum_t mark_pos[3], const CCTNum
 	mathVec3Add(p, mark_pos, v);
 }
 
+static void point_scale(CCTNum_t p[3], const CCTNum_t mark_pos[3], CCTNum_t scalar) noexcept {
+	CCTNum_t v[3];
+	mathVec3Sub(v, p, mark_pos);
+	mathVec3MultiplyScalar(v, v, scalar);
+	mathVec3Add(p, mark_pos, v);
+}
+
 static void indices_rotate(CCTNum_t(*p)[3], const unsigned int* indices, unsigned int indices_cnt, const CCTNum_t mark_pos[3], const CCTNum_t q[4]) noexcept {
 	unsigned int i;
 	for (i = 0; i < indices_cnt; ++i) {
@@ -781,6 +788,86 @@ GeometryBody_t* mathGeometryInflate(const void* geo_data, int geo_type, CCTNum_t
 			mathVec3Sub(geo_inflate->aabb.min_v, o, half);
 			mathVec3Add(geo_inflate->aabb.max_v, o, half);
 			return geo_inflate;
+		}
+	}
+	return NULL;
+}
+
+GeometryBody_t* mathGeometryScalarOverall(const void* geo_data, int geo_type, CCTNum_t scalar, GeometryBody_t* geo_scalar) noexcept {
+	if (scalar <= CCTNum(0.0)) {
+		return NULL;
+	}
+	switch (geo_type) {
+		case GEOMETRY_BODY_SEGMENT:
+		{
+			const GeometrySegment_t* segment = (const GeometrySegment_t*)geo_data;
+			CCTNum_t o[3];
+			geo_scalar->type = GEOMETRY_BODY_SEGMENT;
+			mathVec3Midpoint(o, segment->v[0], segment->v[1]);
+			mathVec3Copy(geo_scalar->segment.v[0], segment->v[0]);
+			mathVec3Copy(geo_scalar->segment.v[1], segment->v[1]);
+			point_scale(geo_scalar->segment.v[0], o, scalar);
+			point_scale(geo_scalar->segment.v[1], o, scalar);
+			return geo_scalar;
+		}
+		case GEOMETRY_BODY_SPHERE:
+		{
+			const GeometrySphere_t* sphere = (const GeometrySphere_t*)geo_data;
+			geo_scalar->type = GEOMETRY_BODY_SPHERE;
+			geo_scalar->sphere = *sphere;
+			geo_scalar->sphere.radius *= scalar;
+			return geo_scalar;
+		}
+		case GEOMETRY_BODY_CAPSULE:
+		{
+			const GeometryCapsule_t* capsule = (const GeometryCapsule_t*)geo_data;
+			geo_scalar->type = GEOMETRY_BODY_CAPSULE;
+			geo_scalar->capsule = *capsule;
+			geo_scalar->capsule.radius *= scalar;
+			geo_scalar->capsule.half *= scalar;
+			return geo_scalar;
+		}
+		case GEOMETRY_BODY_OBB:
+		{
+			const GeometryOBB_t* obb = (const GeometryOBB_t*)geo_data;
+			geo_scalar->type = GEOMETRY_BODY_OBB;
+			geo_scalar->obb = *obb;
+			geo_scalar->obb.half[0] *= scalar;
+			geo_scalar->obb.half[1] *= scalar;
+			geo_scalar->obb.half[2] *= scalar;
+			return geo_scalar;
+		}
+		case GEOMETRY_BODY_AABB:
+		{
+			const GeometryAABB_t* aabb = (const GeometryAABB_t*)geo_data;
+			CCTNum_t o[3], half[3];
+			mathVec3Midpoint(o, aabb->min_v, aabb->max_v);
+			mathVec3Sub(half, aabb->max_v, o);
+			mathVec3MultiplyScalar(half, half, scalar);
+			geo_scalar->type = GEOMETRY_BODY_AABB;
+			mathVec3Sub(geo_scalar->aabb.min_v, o, half);
+			mathVec3Add(geo_scalar->aabb.max_v, o, half);
+			return geo_scalar;
+		}
+		case GEOMETRY_BODY_MESH:
+		{
+			unsigned int i;
+			GeometryMesh_t* mesh = &geo_scalar->mesh;
+			CCTNum_t o[3];
+			if (!mathMeshClone(mesh, (const GeometryMesh_t*)geo_data, NULL)) {
+				return NULL;
+			}
+			geo_scalar->type = GEOMETRY_BODY_MESH;
+			mathVec3Midpoint(o, mesh->bound_box.min_v, mesh->bound_box.max_v);
+			for (i = 0; i < mesh->v_indices_cnt; ++i) {
+				point_scale(mesh->v[mesh->v_indices[i]], o, scalar);
+			}
+			for (i = 0; i < mesh->polygons_cnt; ++i) {
+				point_scale(mesh->polygons[i].center, o, scalar);
+			}
+			mathVertexIndicesFindMinMaxXYZ((const CCTNum_t(*)[3])mesh->v, mesh->v_indices, mesh->v_indices_cnt, mesh->bound_box.min_v, mesh->bound_box.max_v);
+			mathAABBFixSize(mesh->bound_box.min_v, mesh->bound_box.max_v);
+			return geo_scalar;
 		}
 	}
 	return NULL;

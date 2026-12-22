@@ -51,6 +51,7 @@ __declspec_dll void mathGeometrySetPosition(void* geo_data, int geo_type, const 
 __declspec_dll GeometryAABB_t* mathGeometryBoundingBox(const void* geo_data, int geo_type, GeometryAABB_t* aabb) noexcept;
 __declspec_dll CCTNum_t mathGeometryBoundingSphereRadius(const void* geo_data, int geo_type) noexcept;
 __declspec_dll GeometryBody_t* mathGeometryInflate(const void* geo_data, int geo_type, CCTNum_t inflate, GeometryBody_t* geo_inflate) noexcept;
+__declspec_dll GeometryBody_t* mathGeometryScalarOverall(const void* geo_data, int geo_type, CCTNum_t scalar, GeometryBody_t* geo_scalar) noexcept;
 
 __declspec_dll int mathGeometryRotate(void* geo_data, int geo_type, const CCTNum_t q[4]) noexcept;
 __declspec_dll int mathGeometryRotateAxisRadian(void* geo_data, int geo_type, const CCTNum_t axis[3], CCTNum_t radian) noexcept;
