@@ -14,7 +14,7 @@ const MeshCookingOutput_t* mathCookingWindingFaceExtrude(const CCTNum_t(*v)[3], 
 	unsigned int i, j, tri_v_indices_cnt;
 	unsigned int* tri_v_indices = NULL;
 	CCTNum_t(*vertices)[3] = NULL;
-	CCTNum_t offset[3], normal[3];
+	CCTNum_t offset[3];
 
 	output->err = MESH_COOKING_ERR_UNKNOW;
 	if (!ac) {
@@ -25,8 +25,7 @@ const MeshCookingOutput_t* mathCookingWindingFaceExtrude(const CCTNum_t(*v)[3], 
 		mathCookingMesh(v, winding->tri_v_indices, winding->tri_v_indices_cnt, opt, output, ac);
 		goto end;
 	}
-	mathPlaneNormalByVertices3(v[winding->tri_v_indices[0]], v[winding->tri_v_indices[1]], v[winding->tri_v_indices[2]], normal);
-	if (CCTNum_abs(mathVec3Dot(dir, normal)) <= CCT_EPSILON) {
+	if (CCTNum_abs(mathVec3Dot(dir, winding->normal)) <= CCT_EPSILON) {
 		goto end;
 	}
 	vertices = (CCTNum_t(*)[3])ac->fn_malloc(ac, sizeof(vertices[0]) * winding->v_indices_cnt * 2);

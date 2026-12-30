@@ -41,6 +41,7 @@ typedef struct WindingCookingOutput_t {
 	unsigned int tri_v_indices_cnt;
 	unsigned int* v_indices;
 	unsigned int* tri_v_indices;
+	CCTNum_t normal[3];
 } WindingCookingOutput_t;
 
 #ifdef	__cplusplus

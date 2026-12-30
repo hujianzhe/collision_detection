@@ -3,6 +3,7 @@
 //
 
 #include "../inc/math_vec3.h"
+#include "../inc/plane.h"
 #include "../inc/cooking.h"
 
 extern int Plane_Contain_Point(const CCTNum_t plane_v[3], const CCTNum_t plane_normal[3], const CCTNum_t p[3]) noexcept;
@@ -259,6 +260,7 @@ int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, W
 		output->v_indices_cnt = 3;
 		output->tri_v_indices = tri_v_indices;
 		output->tri_v_indices_cnt = 3;
+		mathPlaneNormalByVertices3(v[v_indices[0]], v[v_indices[1]], v[v_indices[2]], output->normal);
 		return 1;
 	}
 	calculate_winding_order_normal(v, clip_v_indices, clip_v_indices_cnt, normal);
@@ -329,6 +331,7 @@ int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, W
 	output->v_indices_cnt = v_indices_cnt;
 	output->tri_v_indices = tri_v_indices;
 	output->tri_v_indices_cnt = tri_cnt * 3;
+	mathVec3Copy(output->normal, normal);
 	return 1;
 err:
 	ac->fn_free(ac, clip_v_indices);
