@@ -16,7 +16,13 @@ typedef struct MeshCookingOption_t {
 enum {
 	MESH_COOKING_ERR_INVALID_TRIANGLES = 1,
 	MESH_COOKING_ERR_ISOLATE_VERTICES = 2,
-	MESH_COOKING_ERR_UNKNOW
+
+	WINDING_COOKING_ERR_INVALID_VERTICES = 3,
+	WINDING_COOKING_ERR_MORE_FACE = 4,
+	WINDING_COOKING_ERR_INVALID_WINDING = 5,
+
+	MESH_COOKING_ERR_UNKNOW = 100,
+	WINDING_COOKING_ERR_UNKNOW = 101
 };
 
 typedef struct MeshCookingOutput_t {
@@ -27,13 +33,6 @@ typedef struct MeshCookingOutput_t {
 		CCTNum_t isolate_v[3];
 	};
 } MeshCookingOutput_t;
-
-enum {
-	WINDING_COOKING_ERR_INVALID_VERTICES = 1,
-	WINDING_COOKING_ERR_MORE_FACE = 2,
-	WINDING_COOKING_ERR_INVALID_WINDING = 3,
-	WINDING_COOKING_ERR_UNKNOW
-};
 
 typedef struct WindingCookingOutput_t {
 	int err;
