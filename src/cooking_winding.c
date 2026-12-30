@@ -205,7 +205,7 @@ static int winding_order_edges_self_intersect(const CCTNum_t(*v)[3], const unsig
 extern "C" {
 #endif
 
-int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, WindingCookingOutput_t* output, const CCTAllocator_t* ac) noexcept {
+const WindingCookingOutput_t* mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, WindingCookingOutput_t* output, const CCTAllocator_t* ac) noexcept {
 	unsigned int i, v_indices_cnt, tri_cnt, clip_v_indices_cnt;
 	unsigned int* v_indices = NULL, *clip_v_indices = NULL;
 	unsigned int* tri_v_indices = NULL;
@@ -218,7 +218,7 @@ int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, W
 	output->tri_v_indices = NULL;
 	if (v_cnt < 3) {
 		output->err = WINDING_COOKING_ERR_INVALID_VERTICES;
-		return 0;
+		return output;
 	}
 	if (!ac) {
 		ac = CCTAllocator_stdc(NULL);
@@ -261,7 +261,7 @@ int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, W
 		output->tri_v_indices = tri_v_indices;
 		output->tri_v_indices_cnt = 3;
 		mathPlaneNormalByVertices3(v[v_indices[0]], v[v_indices[1]], v[v_indices[2]], output->normal);
-		return 1;
+		return output;
 	}
 	calculate_winding_order_normal(v, clip_v_indices, clip_v_indices_cnt, normal);
 	if (winding_order_edges_self_intersect(v, clip_v_indices, clip_v_indices_cnt, normal)) {
@@ -332,12 +332,12 @@ int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, W
 	output->tri_v_indices = tri_v_indices;
 	output->tri_v_indices_cnt = tri_cnt * 3;
 	mathVec3Copy(output->normal, normal);
-	return 1;
+	return output;
 err:
 	ac->fn_free(ac, clip_v_indices);
 	ac->fn_free(ac, v_indices);
 	ac->fn_free(ac, tri_v_indices);
-	return 0;
+	return output;
 }
 
 #ifdef __cplusplus
