@@ -37,7 +37,7 @@ enum {
 
 typedef struct WindingCookingOutput_t {
 	int err;
-	unsigned int v_cnt;
+	unsigned int v_indices_cnt;
 	unsigned int tri_v_indices_cnt;
 	unsigned int* v_indices;
 	unsigned int* tri_v_indices;
