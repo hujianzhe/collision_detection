@@ -21,7 +21,7 @@ static int point_in_triangle(const CCTNum_t a[3], const CCTNum_t b[3], const CCT
 			triangle_orient(c, a, p, normal) >= CCTNum(0.0);
 }
 
-static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int* v_indices) noexcept {
+static unsigned int filter_winding_vertices(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int* v_indices, int* err) noexcept {
 	unsigned int i, n, si, ei;
 	CCTNum_t se[3], ep[3], normal[3];
 	const CCTNum_t* s, *e;
@@ -42,6 +42,7 @@ static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigne
 		break;
 	}
 	if (!e) {
+		*err = WINDING_COOKING_ERR_INVALID_VERTICES;
 		return 0;
 	}
 
@@ -50,6 +51,7 @@ static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigne
 	for (i = ei + 1; i < v_cnt; ++i) {
 		const CCTNum_t* p = v[i];
 		if (has_plane && !Plane_Contain_Point(v[0], normal, p)) {
+			*err = WINDING_COOKING_ERR_MORE_FACE;
 			return 0;
 		}
 		mathVec3Sub(ep, p, e);
@@ -72,18 +74,21 @@ static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigne
 			continue;
 		}
 		if (mathVec3Dot(se, ep) < CCTNum(0.0)) {
+			*err = WINDING_COOKING_ERR_INVALID_WINDING;
 			return 0;
 		}
 		e = p;
 		ei = i;
 	}
 	if (!has_plane) {
+		*err = WINDING_COOKING_ERR_INVALID_VERTICES;
 		return 0;
 	}
 	mathVec3Sub(ep, v[0], e);
 	if (!mathVec3IsZero(ep)) {
 		if (mathVec3IsParallel(se, ep)) {
 			if (mathVec3Dot(se, ep) < CCTNum(0.0)) {
+				*err = WINDING_COOKING_ERR_INVALID_WINDING;
 				return 0;
 			}
 		}
@@ -92,12 +97,14 @@ static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigne
 		}
 	}
 	if (n < 3) {
+		*err = WINDING_COOKING_ERR_INVALID_VERTICES;
 		return 0;
 	}
 	mathVec3Sub(se, v[0], v[v_indices[n - 1]]);
 	mathVec3Sub(ep, v[v_indices[1]], v[0]);
 	if (mathVec3IsParallel(se, ep)) {
 		if (mathVec3Dot(se, ep) < CCTNum(0.0)) {
+			*err = WINDING_COOKING_ERR_INVALID_WINDING;
 			return 0;
 		}
 		for (i = 1; i < n; ++i) {
@@ -106,12 +113,13 @@ static unsigned int filter_winding_order_vertices(const CCTNum_t(*v)[3], unsigne
 		--n;
 	}
 	if (n < 3) {
+		*err = WINDING_COOKING_ERR_INVALID_VERTICES;
 		return 0;
 	}
 	return n;
 }
 
-static void calculate_winding_order_normal(const CCTNum_t(*v)[3], const unsigned int* v_indices, unsigned int cnt, CCTNum_t normal[3]) noexcept {
+static void calculate_winding_normal(const CCTNum_t(*v)[3], const unsigned int* v_indices, unsigned int cnt, CCTNum_t normal[3]) noexcept {
 	unsigned int i;
 	const CCTNum_t* o = v[v_indices[0]];
 
@@ -126,7 +134,7 @@ static void calculate_winding_order_normal(const CCTNum_t(*v)[3], const unsigned
 	mathVec3Normalized(normal, normal);
 }
 
-static int winding_order_segments_intersect(const CCTNum_t a[3], const CCTNum_t b[3], const CCTNum_t c[3], const CCTNum_t d[3], const CCTNum_t normal[3]) noexcept {
+static int winding_segments_intersect(const CCTNum_t a[3], const CCTNum_t b[3], const CCTNum_t c[3], const CCTNum_t d[3], const CCTNum_t normal[3]) noexcept {
 	unsigned int i;
 	int cmp[2] = { 1, 1};
 	const CCTNum_t* ls_ab[2] = { a, b };
@@ -173,7 +181,7 @@ static int winding_order_segments_intersect(const CCTNum_t a[3], const CCTNum_t 
 	return cmp[0] < 0 && cmp[1] < 0;
 }
 
-static int winding_order_edges_self_intersect(const CCTNum_t(*v)[3], const unsigned int* v_indices, unsigned int cnt, const CCTNum_t normal[3]) noexcept {
+static int winding_edges_self_intersect(const CCTNum_t(*v)[3], const unsigned int* v_indices, unsigned int cnt, const CCTNum_t normal[3]) noexcept {
 	unsigned int i, j;
 	for (i = 0; i < cnt; ++i) {
 		for (j = i + 1; j < cnt; ++j) {
@@ -184,7 +192,7 @@ static int winding_order_edges_self_intersect(const CCTNum_t(*v)[3], const unsig
 			if (b == c || a == d) {
 				continue;
 			}
-			if (winding_order_segments_intersect(a, b, c, d, normal)) {
+			if (winding_segments_intersect(a, b, c, d, normal)) {
 				return 1;
 			}
 		}
@@ -196,15 +204,20 @@ static int winding_order_edges_self_intersect(const CCTNum_t(*v)[3], const unsig
 extern "C" {
 #endif
 
-int mathCookingWindingOrderPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int** ret_tri_v_indices, unsigned int* ret_tri_v_indices_cnt, const CCTAllocator_t* ac) noexcept {
-	unsigned int i, v_indices_cnt, tri_cnt;
+int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, WindingCookingOutput_t* output, const CCTAllocator_t* ac) noexcept {
+	unsigned int i, v_indices_cnt, tri_cnt, valid_v_cnt;
 	CCTNum_t normal[3];
 	unsigned int* v_indices = NULL;
+	unsigned int* clip_indices = NULL;
 	unsigned int* tri_indices = NULL;
 
-	*ret_tri_v_indices = NULL;
-	*ret_tri_v_indices_cnt = 0;
+	output->err = WINDING_COOKING_ERR_UNKNOW;
+	output->v_cnt = 0;
+	output->tri_v_indices_cnt = 0;
+	output->v_indices = NULL;
+	output->tri_v_indices = NULL;
 	if (v_cnt < 3) {
+		output->err = WINDING_COOKING_ERR_INVALID_VERTICES;
 		return 0;
 	}
 	if (!ac) {
@@ -215,21 +228,37 @@ int mathCookingWindingOrderPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_c
 	if (!v_indices) {
 		goto err;
 	}
-	v_indices_cnt = filter_winding_order_vertices(v, v_cnt, v_indices);
+	v_indices_cnt = filter_winding_vertices(v, v_cnt, v_indices, &output->err);
 	if (v_indices_cnt < 3) {
 		goto err;
 	}
-	if (v_indices_cnt == 3) {
-		*ret_tri_v_indices = v_indices;
-		*ret_tri_v_indices_cnt = 3;
-		return 1;
-	}
-	calculate_winding_order_normal(v, v_indices, v_indices_cnt, normal);
-	if (winding_order_edges_self_intersect(v, v_indices, v_indices_cnt, normal)) {
-		goto err;
-	}
+	valid_v_cnt = v_indices_cnt;
 	tri_indices = (unsigned int*)ac->fn_malloc(ac, sizeof(tri_indices[0]) * (v_indices_cnt - 2) * 3);
 	if (!tri_indices) {
+		goto err;
+	}
+	if (v_indices_cnt == 3) {
+		tri_indices[0] = v_indices[0];
+		tri_indices[1] = v_indices[1];
+		tri_indices[2] = v_indices[2];
+		output->err = 0;
+		output->v_cnt = 3;
+		output->tri_v_indices_cnt = 3;
+		output->v_indices = v_indices;
+		output->tri_v_indices = tri_indices;
+		return 1;
+	}
+
+	clip_indices = (unsigned int*)ac->fn_malloc(ac, sizeof(clip_indices[0]) * v_indices_cnt);
+	if (!clip_indices) {
+		goto err;
+	}
+	for (i = 0; i < v_indices_cnt; ++i) {
+		clip_indices[i] = v_indices[i];
+	}
+	calculate_winding_normal(v, v_indices, v_indices_cnt, normal);
+	if (winding_edges_self_intersect(v, v_indices, v_indices_cnt, normal)) {
+		output->err = WINDING_COOKING_ERR_INVALID_WINDING;
 		goto err;
 	}
 
@@ -241,9 +270,9 @@ int mathCookingWindingOrderPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_c
 			unsigned int i0 = i % n;
 			unsigned int i1 = (i + 1) % n;
 			unsigned int i2 = (i + 2) % n;
-			const CCTNum_t* a = v[v_indices[i0]];
-			const CCTNum_t* b = v[v_indices[i1]];
-			const CCTNum_t* c = v[v_indices[i2]];
+			const CCTNum_t* a = v[clip_indices[i0]];
+			const CCTNum_t* b = v[clip_indices[i1]];
+			const CCTNum_t* c = v[clip_indices[i2]];
 			if (triangle_orient(a, b, c, normal) <= CCTNum(0.0)) {
 				continue;
 			}
@@ -251,38 +280,43 @@ int mathCookingWindingOrderPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_c
 				if (j == i0 || j == i1 || j == i2) {
 					continue;
 				}
-				if (point_in_triangle(a, b, c, v[v_indices[j]], normal)) {
+				if (point_in_triangle(a, b, c, v[clip_indices[j]], normal)) {
 					break;
 				}
 			}
 			if (j < n) {
 				continue;
 			}
-			tri_indices[tri_cnt * 3] = v_indices[i0];
-			tri_indices[tri_cnt * 3 + 1] = v_indices[i1];
-			tri_indices[tri_cnt * 3 + 2] = v_indices[i2];
+			tri_indices[tri_cnt * 3] = clip_indices[i0];
+			tri_indices[tri_cnt * 3 + 1] = clip_indices[i1];
+			tri_indices[tri_cnt * 3 + 2] = clip_indices[i2];
 			++tri_cnt;
 			--v_indices_cnt;
 			for (j = i1; j < v_indices_cnt; ++j) {
-				v_indices[j] = v_indices[j + 1];
+				clip_indices[j] = clip_indices[j + 1];
 			}
 			break;
 		}
 		if (i >= n) {
+			output->err = WINDING_COOKING_ERR_INVALID_VERTICES;
 			goto err;
 		}
 	}
-	tri_indices[tri_cnt * 3] = v_indices[0];
-	tri_indices[tri_cnt * 3 + 1] = v_indices[1];
-	tri_indices[tri_cnt * 3 + 2] = v_indices[2];
+	tri_indices[tri_cnt * 3] = clip_indices[0];
+	tri_indices[tri_cnt * 3 + 1] = clip_indices[1];
+	tri_indices[tri_cnt * 3 + 2] = clip_indices[2];
 	++tri_cnt;
 
-	ac->fn_free(ac, v_indices);
-	*ret_tri_v_indices = tri_indices;
-	*ret_tri_v_indices_cnt = tri_cnt * 3;
+	ac->fn_free(ac, clip_indices);
+	output->err = 0;
+	output->v_cnt = valid_v_cnt;
+	output->tri_v_indices_cnt = tri_cnt * 3;
+	output->v_indices = v_indices;
+	output->tri_v_indices = tri_indices;
 	return 1;
 err:
 	ac->fn_free(ac, v_indices);
+	ac->fn_free(ac, clip_indices);
 	ac->fn_free(ac, tri_indices);
 	return 0;
 }

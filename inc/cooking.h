@@ -28,12 +28,27 @@ typedef struct MeshCookingOutput_t {
 	};
 } MeshCookingOutput_t;
 
+enum {
+	WINDING_COOKING_ERR_INVALID_VERTICES = 1,
+	WINDING_COOKING_ERR_MORE_FACE = 2,
+	WINDING_COOKING_ERR_INVALID_WINDING = 3,
+	WINDING_COOKING_ERR_UNKNOW
+};
+
+typedef struct WindingCookingOutput_t {
+	int err;
+	unsigned int v_cnt;
+	unsigned int tri_v_indices_cnt;
+	unsigned int* v_indices;
+	unsigned int* tri_v_indices;
+} WindingCookingOutput_t;
+
 #ifdef	__cplusplus
 extern "C" {
 #endif
 
 __declspec_dll int mathCookingConvexHull(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int** ret_tri_v_indices, unsigned int* ret_tri_v_indices_cnt, const CCTAllocator_t* ac) noexcept;
-__declspec_dll int mathCookingWindingOrderPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int** ret_tri_v_indices, unsigned int* ret_tri_v_indices_cnt, const CCTAllocator_t* ac) noexcept;
+__declspec_dll int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, WindingCookingOutput_t* output, const CCTAllocator_t* ac) noexcept;
 __declspec_dll const MeshCookingOutput_t* mathCookingMesh(const CCTNum_t(*v)[3], const unsigned int* tri_v_indices, unsigned int tri_v_indices_cnt, const MeshCookingOption_t* opt, MeshCookingOutput_t* output, const CCTAllocator_t* ac) noexcept;
 
 #ifdef	__cplusplus
