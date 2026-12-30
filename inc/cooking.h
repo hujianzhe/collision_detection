@@ -49,6 +49,7 @@ extern "C" {
 
 __declspec_dll int mathCookingConvexHull(const CCTNum_t(*v)[3], unsigned int v_cnt, unsigned int** ret_tri_v_indices, unsigned int* ret_tri_v_indices_cnt, const CCTAllocator_t* ac) noexcept;
 __declspec_dll int mathCookingWindingPlaneVertices(const CCTNum_t(*v)[3], unsigned int v_cnt, WindingCookingOutput_t* output, const CCTAllocator_t* ac) noexcept;
+__declspec_dll const MeshCookingOutput_t* mathCookingWindingFaceExtrude(const CCTNum_t(*v)[3], const WindingCookingOutput_t* winding, const CCTNum_t dir[3], CCTNum_t len, const MeshCookingOption_t* opt, MeshCookingOutput_t* output, const CCTAllocator_t* ac) noexcept;
 __declspec_dll const MeshCookingOutput_t* mathCookingMesh(const CCTNum_t(*v)[3], const unsigned int* tri_v_indices, unsigned int tri_v_indices_cnt, const MeshCookingOption_t* opt, MeshCookingOutput_t* output, const CCTAllocator_t* ac) noexcept;
 
 #ifdef	__cplusplus
